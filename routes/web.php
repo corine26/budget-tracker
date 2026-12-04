@@ -6,7 +6,11 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BudgetEntryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ServiceRequestController;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /*
 |--------------------------------------------------------------------------
@@ -26,6 +30,34 @@ Route::get('/version', fn () => response()->json([
     'version' => config('release.version'),
     'commit'  => config('release.commit'),
 ]));
+
+/*
+|--------------------------------------------------------------------------
+| Health checks
+|--------------------------------------------------------------------------
+| They skip the session middleware because sessions are stored in the
+| database, and readiness must still answer when the database is down.
+*/
+$withoutSession = [StartSession::class, ShareErrorsFromSession::class];
+
+Route::get('/health/live', fn () => response()->json(['status' => 'alive']))
+    ->withoutMiddleware($withoutSession);
+
+Route::get('/health/ready', function () {
+    try {
+        DB::select('SELECT 1');
+
+        return response()->json(['status' => 'ready']);
+    } catch (\Throwable $e) {
+        // Generic answer only: never expose exception details or credentials.
+        Log::warning('health.ready', [
+            'request_id' => request()->attributes->get('request_id'),
+            'outcome'    => 'failure',
+        ]);
+
+        return response()->json(['status' => 'unavailable'], 503);
+    }
+})->withoutMiddleware($withoutSession);
 
 /*
 |--------------------------------------------------------------------------

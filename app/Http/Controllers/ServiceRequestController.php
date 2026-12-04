@@ -6,6 +6,7 @@ use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class ServiceRequestController extends Controller
@@ -42,7 +43,6 @@ class ServiceRequestController extends Controller
     // GET /requests/create
     public function create()
     {
-        abort(503, 'Request form disabled (lab fault).');
         Gate::authorize('create', ServiceRequest::class);
 
         return view('requests.create');
@@ -74,6 +74,13 @@ class ServiceRequestController extends Controller
         $serviceRequest->status = 'pending';
         $serviceRequest->save();
 
+        // Logged only after the save succeeded. No names, emails or descriptions.
+        Log::info('request.created', [
+            'request_id' => $request->attributes->get('request_id'),
+            'record_id'  => $serviceRequest->id,
+            'outcome'    => 'success',
+        ]);
+
         return redirect()->route('requests.show', $serviceRequest)
                          ->with('notice', 'Request submitted.');
     }
@@ -89,6 +96,14 @@ class ServiceRequestController extends Controller
 
         $serviceRequest->status = $validated['status']; // only status changes
         $serviceRequest->save();
+
+        // Logged only after the save succeeded.
+        Log::info('request.status_updated', [
+            'request_id' => $request->attributes->get('request_id'),
+            'record_id'  => $serviceRequest->id,
+            'status'     => $serviceRequest->status,
+            'outcome'    => 'success',
+        ]);
 
         return redirect()->route('requests.show', $serviceRequest)
                          ->with('notice', 'Status updated.');
