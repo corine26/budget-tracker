@@ -26,6 +26,16 @@ class ExampleTest extends TestCase
         $this->get('/up')->assertOk();
     }
 
+    public function test_liveness_returns_ok(): void
+    {
+        $this->get('/health/live')->assertOk()->assertJson(['status' => 'alive']);
+    }
+
+    public function test_readiness_returns_ok_when_database_is_up(): void
+    {
+        $this->get('/health/ready')->assertOk()->assertJson(['status' => 'ready']);
+    }
+
     public function test_version_endpoint_reports_a_release(): void
     {
         $this->getJson('/version')
